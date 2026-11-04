@@ -58,7 +58,7 @@ JSON создаётся приложением через kotlinx.serialization,
 
 ## Структура
 
-Все пакеты находятся в одном Gradle-модуле `app`:
+Общая инфраструктура находится в Gradle-модуле `core`, приложение и фичи — в `app`:
 
 ```text
 com.example.saveshealthdata
@@ -81,7 +81,7 @@ JDK 17, Android SDK 36:
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
-.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :core:testDebugUnitTest :app:lintDebug :core:lintDebug
 ```
 
 Тесты проверяют прямое преобразование SDK segments, пустой массив и нулевые повторения, границы 23 октября и DST, все страницы и источники, повтор токена/ошибку страницы, чтение по ID, JSON, разрешения, ошибки и сохранение файла. Фактическое число сегментов конкретной тренировки определяется после запуска на телефоне с вашими данными.

@@ -41,6 +41,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core"))
     implementation(libs.koin.android.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.health.connect)

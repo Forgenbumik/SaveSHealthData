@@ -21,4 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "SaveSHealthData"
 include(":app")
+include(":core")
  
