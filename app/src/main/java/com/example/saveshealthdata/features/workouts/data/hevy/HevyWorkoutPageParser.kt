@@ -61,14 +61,20 @@ class HevyWorkoutPageParser {
             HevyExercise(exerciseIndex + 1, title, sets)
         }
         val workoutDate = dateRaw?.let(::parseDate) ?: return null
-        if (exercises.isEmpty() || exercises.none { it.sets.isNotEmpty() }) return null
+        if (workoutDate.localDate == null || exercises.isEmpty() || exercises.size != exercisesJson.size ||
+            exercises.any { it.sets.isEmpty() || it.sets.any { set -> set.repetitions == null && set.weight == null && set.durationSeconds == null && set.distanceMeters == null } }) return null
+        if (exercisesJson.indices.any { i ->
+            val source = exercisesJson[i] as? JsonObject ?: return@any true
+            val sourceSets = source.array("sets", "setList", "exercise_sets") ?: return@any true
+            sourceSets.size != exercises[i].sets.size
+        }) return null
         val missing = buildList {
             if (data.string("name", "title") == null) add("title")
             if (exercises.any { e -> e.sets.any { it.repetitions == null } }) add("some repetitions")
             if (exercises.any { e -> e.sets.any { it.weight == null } }) add("some weights")
         }
         val title = data.string("name", "title", "workout_name", "workoutName")
-        return ParseResult(HevyWorkoutDetails(url, title, workoutDate, exercises), strategy, missing, emptyList())
+        return ParseResult(HevyWorkoutDetails(url, title, workoutDate, exercises, data.string("id"), data.string("short_id", "shortId")), strategy, missing, emptyList())
     }
 
     private fun parseSet(obj: JsonObject, order: Int, defaultWeightUnit: String?): HevySet {
@@ -82,16 +88,19 @@ class HevyWorkoutPageParser {
             else -> HevySetType.Kind.UNKNOWN
         }
         val reps = obj.int("reps", "repetitions", "rep_count", "repCount")
-        val weightElement = obj["weight_kg"] ?: obj["weightKg"] ?: obj["weight"] ?: obj["weight_value"] ?: obj["weightValue"]
+        val weightInKg = obj["weight_kg"] ?: obj["weightKg"]
+        val weightElement = weightInKg ?: obj["weight"] ?: obj["weight_value"] ?: obj["weightValue"]
         val weight = when (weightElement) {
             null, JsonNull -> null
             is JsonObject -> {
                 val value = weightElement.string("value", "amount", "weight") ?: weightElement.numberString("value", "amount")
                 value?.let { HevyWeight(it, weightElement.string("unit", "unit_name", "unitName") ?: obj.string("weight_unit", "weightUnit") ?: defaultWeightUnit) }
             }
-            else -> weightElement.primitiveString()?.let { HevyWeight(it, obj.string("weight_unit", "weightUnit", "unit") ?: defaultWeightUnit) }
+            else -> weightElement.primitiveString()?.let { HevyWeight(it, if (weightInKg != null) "kg" else obj.string("weight_unit", "weightUnit", "unit") ?: defaultWeightUnit) }
         }
-        return HevySet(order, HevySetType(kind, rawType), reps, weight)
+        val duration = obj.string("duration_seconds", "durationSeconds")?.toLongOrNull()
+        val distance = obj.string("distance_meters", "distanceMeters")
+        return HevySet(order, HevySetType(kind, rawType), reps, weight, duration, distance)
     }
 
     private fun parseDate(raw: String): WorkoutDate {
@@ -101,7 +110,7 @@ class HevyWorkoutPageParser {
         }
         val offsetDateTime = runCatching { OffsetDateTime.parse(raw) }.getOrNull()
         val instant = offsetDateTime?.toInstant() ?: runCatching { Instant.parse(raw) }.getOrNull()
-        val date = instant?.atOffset(ZoneOffset.UTC)?.toLocalDate() ?: offsetDateTime?.toLocalDate() ?: runCatching { LocalDate.parse(raw.take(10)) }.getOrNull()
+        val date = offsetDateTime?.toLocalDate() ?: instant?.atOffset(ZoneOffset.UTC)?.toLocalDate() ?: runCatching { LocalDate.parse(raw.take(10)) }.getOrNull()
         val offset = offsetDateTime?.offset ?: if (raw.endsWith("Z")) ZoneOffset.UTC else null
         return WorkoutDate(raw, instant ?: offsetDateTime?.toInstant(), date, offset)
     }
@@ -132,8 +141,9 @@ class HevyWorkoutPageParser {
         }
         val rawDate = doc.selectFirst("time[datetime]")?.attr("datetime")
             ?: doc.selectFirst("[data-workout-date]")?.attr("data-workout-date") ?: return null
-        if (exercises.none { it.sets.isNotEmpty() }) return null
-        return ParseResult(HevyWorkoutDetails(page.finalUrl, doc.title().ifBlank { null }, parseDate(rawDate), exercises),
+        val date = parseDate(rawDate)
+        if (date.localDate == null || exercises.any { it.sets.isEmpty() || it.sets.any { set -> set.repetitions == null && set.weight == null } }) return null
+        return ParseResult(HevyWorkoutDetails(page.finalUrl, doc.title().ifBlank { null }, date, exercises),
             "Semantic HTML", listOf("title").filter { doc.title().isBlank() }, emptyList())
     }
 

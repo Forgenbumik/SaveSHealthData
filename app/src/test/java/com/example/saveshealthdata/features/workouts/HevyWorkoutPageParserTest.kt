@@ -13,6 +13,33 @@ import java.time.ZoneOffset
 class HevyWorkoutPageParserTest {
     private val parser = HevyWorkoutPageParser()
 
+    @Test fun `rejects a workout when an exercise or set is not recognized`() {
+        fun parseJson(json: String) = parser.parse(HevyPageInspection("https://hevy.com/workout/id", 200, "text/html", null,
+            emptyList(), listOf(EmbeddedJson("state", emptyList(), json)), emptyList(), emptyList(), ""))
+        assertNull(parseJson("""{"date":"2026-10-23","exercises":[{"name":"Press","sets":[{"reps":5}]},{"sets":[{"reps":4}]}]}"""))
+        assertNull(parseJson("""{"date":"2026-10-23","exercises":[{"name":"Press","sets":[{"reps":5},null]}]}"""))
+        assertNull(parseJson("""{"date":"2026-10-23","exercises":[{"name":"Press","sets":[{"seconds":30}]}]}"""))
+    }
+
+    @Test fun `keeps the source local date across UTC midnight`() {
+        val json = """{"date":"2026-10-23T00:30:00+03:00","exercises":[{"name":"Press","sets":[{"reps":5}]}]}"""
+        val inspection = HevyPageInspection("https://hevy.com/workout/id", 200, "text/html", null,
+            emptyList(), listOf(EmbeddedJson("state", emptyList(), json)), emptyList(), emptyList(), "")
+        assertEquals(LocalDate.parse("2026-10-23"), parser.parse(inspection)?.workout?.date?.localDate)
+    }
+
+    @Test fun `parses public web response identifiers and duration or distance sets`() {
+        val json = """{"id":"uuid-example","short_id":"short123","start_time":1791539469,"weight_unit":"lbs","exercises":[{"title":"Timed movement","sets":[{"indicator":"normal","duration_seconds":30,"distance_meters":120}]},{"title":"Press","sets":[{"indicator":"warmup","weight_kg":32.5,"reps":12}]}]}"""
+        val inspection = HevyPageInspection("https://hevy.com/workout/short123", 200, "application/json", null,
+            emptyList(), listOf(EmbeddedJson("response", emptyList(), json)), emptyList(), emptyList(), "")
+        val workout = parser.parse(inspection)!!.workout
+        assertEquals("uuid-example", workout.canonicalId)
+        assertEquals("short123", workout.shortId)
+        assertEquals(30L, workout.exercises.first().sets.single().durationSeconds)
+        assertEquals("120", workout.exercises.first().sets.single().distanceMeters)
+        assertEquals("kg", workout.exercises.last().sets.single().weight?.rawUnit)
+    }
+
     @Test fun `extracts exercise order sets raw weights reps set types and source date`() {
         val json = """{
           "title":"Push day", "start_time":"2025-02-03T18:25:00+03:00",
@@ -21,7 +48,7 @@ class HevyWorkoutPageParserTest {
               {"type":"warmup","reps":10,"weight_kg":0},
               {"type":"normal","reps":8,"weight_kg":42.5},
               {"type":"failure","reps":6,"weight_kg":42.5},
-              {"type":"my_new_type","weight_kg":null}
+              {"type":"my_new_type","weight_kg":5}
             ]},
             {"name":"Incline dumbbell press","sets":[{"type":"drop_set","repetitions":12,"weight":{"value":"17.5","unit":"kg"}}]}
           ]
