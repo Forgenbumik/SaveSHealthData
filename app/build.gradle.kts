@@ -42,6 +42,9 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.commons.csv)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
     implementation(libs.koin.android.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.health.connect)

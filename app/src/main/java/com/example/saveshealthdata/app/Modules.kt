@@ -1,5 +1,15 @@
 package com.example.saveshealthdata.app
 
+import androidx.room.Room
+import com.example.saveshealthdata.core.database.AppDatabase
+import com.example.saveshealthdata.features.legacyimport.data.HistoricalCsvParser
+import com.example.saveshealthdata.features.legacyimport.data.RoomHistoricalImportRepository
+import com.example.saveshealthdata.features.legacyimport.domain.HistoricalFileParser
+import com.example.saveshealthdata.features.legacyimport.domain.HistoricalImportRepository
+import com.example.saveshealthdata.features.legacyimport.domain.PreviewHistoricalImport
+import com.example.saveshealthdata.features.legacyimport.domain.ImportHistoricalData
+import com.example.saveshealthdata.features.legacyimport.domain.CheckHistoricalImport
+import com.example.saveshealthdata.features.legacyimport.presentation.HistoricalImportViewModel
 import com.example.saveshealthdata.core.files.DocumentWriter
 import com.example.saveshealthdata.core.health.HealthConnection
 import com.example.saveshealthdata.core.health.HealthConnectProvider
@@ -30,6 +40,10 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val dataModule = module {
+    single { Room.databaseBuilder(androidContext(), AppDatabase::class.java, "training.db").build() }
+    single { get<AppDatabase>().trainingDao() }
+    singleOf(::HistoricalCsvParser) bind HistoricalFileParser::class
+    singleOf(::RoomHistoricalImportRepository) bind HistoricalImportRepository::class
     singleOf(::HealthConnectProvider) bind HealthConnection::class
     singleOf(::HealthConnectWorkoutApi) bind WorkoutApi::class
     single { WorkoutJsonEncoder() }
@@ -43,6 +57,9 @@ val dataModule = module {
 }
 
 val domainModule = module {
+    factoryOf(::PreviewHistoricalImport)
+    factoryOf(::ImportHistoricalData)
+    factoryOf(::CheckHistoricalImport)
     factoryOf(::ExtractWorkoutUrl)
     factoryOf(::ListHevyWorkouts)
     factoryOf(::GetWorkout)
@@ -52,5 +69,6 @@ val domainModule = module {
 
 val presentationModule = module {
     single { Clock.systemDefaultZone() }
+    viewModelOf(::HistoricalImportViewModel)
     viewModelOf(::WorkoutsViewModel)
 }

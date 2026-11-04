@@ -17,6 +17,7 @@ koin = "4.0.3"
 navigation = "2.8.9"
 room = "2.8.4"
 ksp = "2.3.12"
+commonsCsv = "1.12.0"
 
 [libraries]
 koin-android-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
@@ -46,6 +47,7 @@ jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commonsCsv" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
