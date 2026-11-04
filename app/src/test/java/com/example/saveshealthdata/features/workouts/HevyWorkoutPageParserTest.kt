@@ -95,6 +95,7 @@ class HevyWorkoutPageParserTest {
         val result = parser.parse(inspection)!!
         assertEquals("День 2", result.workout.title)
         assertEquals("2026-10-09T09:51:09Z", result.workout.date.instant.toString())
+        assertNull(result.workout.date.zoneOffset)
         assertEquals(LocalDate.parse("2026-10-09"), result.workout.date.localDate)
         assertEquals(HevySetType.Kind.WARM_UP, result.workout.exercises.single().sets[0].type.canonical)
         assertEquals(HevySetType.Kind.NORMAL, result.workout.exercises.single().sets[1].type.canonical)

@@ -9,7 +9,7 @@ enum class SourceType { HEVY, IMPORTED }
 enum class SyncStatus { SYNCED, PENDING, TEMP_ERROR, SUSPECT_MISSING }
 enum class LifecycleState { ACTIVE, ARCHIVED, DELETED }
 
-@Entity(tableName = "exercises", indices = [Index("name")])
+@Entity(tableName = "exercises", indices = [Index("name"), Index(value = ["hevyTemplateId"], unique = true)])
 data class ExerciseEntity(
     @PrimaryKey val id: String,
     val name: String,
@@ -17,9 +17,10 @@ data class ExerciseEntity(
     val movementPattern: String? = null,
     val loadMode: String? = null,
     val createdAt: Long,
+    val hevyTemplateId: String? = null,
 )
 
-@Entity(tableName = "source_sessions", indices = [Index(value = ["hevyUrl"], unique = true), Index(value = ["healthConnectId"], unique = true), Index("performedOn")])
+@Entity(tableName = "source_sessions", indices = [Index(value = ["hevyUrl"], unique = true), Index(value = ["healthConnectId"], unique = true), Index(value = ["hevyWorkoutId"], unique = true), Index("performedOn")])
 data class SourceSessionEntity(
     @PrimaryKey val id: String,
     val title: String?,
@@ -34,6 +35,7 @@ data class SourceSessionEntity(
     val contentHash: String?,
     val lastCheckedAt: Long?,
     val lastSuccessfulSyncAt: Long?,
+    val hevyWorkoutId: String? = null,
 )
 
 @Entity(

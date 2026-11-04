@@ -58,7 +58,7 @@ class HevyWorkoutPageParser {
             val sets = obj.array("sets", "setList", "exercise_sets").orEmpty().mapIndexedNotNull { index, set ->
                 (set as? JsonObject)?.let { parseSet(it, index + 1, workoutWeightUnit) }
             }
-            HevyExercise(exerciseIndex + 1, title, sets)
+            HevyExercise(exerciseIndex + 1, title, sets, obj.string("exercise_template_id", "exerciseTemplateId") ?: template?.string("id"))
         }
         val workoutDate = dateRaw?.let(::parseDate) ?: return null
         if (workoutDate.localDate == null || exercises.isEmpty() || exercises.size != exercisesJson.size ||
@@ -106,7 +106,8 @@ class HevyWorkoutPageParser {
     private fun parseDate(raw: String): WorkoutDate {
         raw.toLongOrNull()?.let { timestamp ->
             val instant = if (timestamp > 10_000_000_000L) Instant.ofEpochMilli(timestamp) else Instant.ofEpochSecond(timestamp)
-            return WorkoutDate(raw, instant, instant.atOffset(ZoneOffset.UTC).toLocalDate(), ZoneOffset.UTC)
+            // Epoch timestamps do not encode the source time zone.
+            return WorkoutDate(raw, instant, instant.atOffset(ZoneOffset.UTC).toLocalDate(), null)
         }
         val offsetDateTime = runCatching { OffsetDateTime.parse(raw) }.getOrNull()
         val instant = offsetDateTime?.toInstant() ?: runCatching { Instant.parse(raw) }.getOrNull()

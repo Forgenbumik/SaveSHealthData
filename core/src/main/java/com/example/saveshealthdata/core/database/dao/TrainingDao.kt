@@ -26,6 +26,15 @@ abstract class TrainingDao {
     @Query("SELECT * FROM source_sessions WHERE hevyUrl = :url")
     abstract suspend fun sessionByUrl(url: String): SourceSessionEntity?
 
+    @Query("SELECT * FROM source_sessions WHERE hevyWorkoutId = :id")
+    abstract suspend fun sessionByHevyId(id: String): SourceSessionEntity?
+
+    @Query("SELECT * FROM exercises WHERE hevyTemplateId = :id")
+    abstract suspend fun exerciseByHevyTemplateId(id: String): ExerciseEntity?
+
+    @Query("SELECT * FROM exercise_performances WHERE sourceSessionId = :id ORDER BY sourceOrdinal")
+    abstract suspend fun performancesForSession(id: String): List<ExercisePerformanceEntity>
+
     @Query("SELECT * FROM import_markers WHERE `key` = :key")
     abstract suspend fun importMarker(key: String): ImportMarkerEntity?
 
@@ -57,7 +66,7 @@ abstract class TrainingDao {
         val previous = session(session.id)
         require(previous == null || (previous.sourceType == SourceType.HEVY && previous.lifecycleState == LifecycleState.ACTIVE && previous.hevyUrl == session.hevyUrl))
         if (previous?.contentHash == session.contentHash) {
-            upsertSession(previous.copy(lastCheckedAt = session.lastCheckedAt))
+            upsertSession(previous.copy(lastCheckedAt = session.lastCheckedAt, hevyWorkoutId = previous.hevyWorkoutId ?: session.hevyWorkoutId))
             return
         }
         insertExercises(newExercises)
