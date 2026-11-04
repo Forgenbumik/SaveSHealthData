@@ -4,6 +4,7 @@ import androidx.room.Room
 import com.example.saveshealthdata.features.sync.data.RoomHevySyncRepository
 import com.example.saveshealthdata.features.sync.domain.HevySyncRepository
 import com.example.saveshealthdata.features.sync.domain.SyncHevyWorkout
+import com.example.saveshealthdata.features.sync.presentation.SyncViewModel
 import com.example.saveshealthdata.core.database.AppDatabase
 import com.example.saveshealthdata.features.legacyimport.data.HistoricalCsvParser
 import com.example.saveshealthdata.features.legacyimport.data.RoomHistoricalImportRepository
@@ -75,5 +76,6 @@ val domainModule = module {
 val presentationModule = module {
     single { Clock.systemDefaultZone() }
     viewModelOf(::HistoricalImportViewModel)
+    viewModelOf(::SyncViewModel)
     viewModelOf(::WorkoutsViewModel)
 }

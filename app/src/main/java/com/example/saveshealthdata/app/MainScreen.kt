@@ -14,6 +14,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.saveshealthdata.core.ui.theme.SaveSHealthDataTheme
 import com.example.saveshealthdata.features.workouts.presentation.WorkoutsScreen
 import com.example.saveshealthdata.features.legacyimport.presentation.HistoricalImportScreen
+import com.example.saveshealthdata.features.sync.presentation.SyncScreen
 
 @Composable
 fun MainScreen() {
@@ -24,10 +25,12 @@ fun MainScreen() {
                 composable<Destination.Workouts> {
                     Column {
                         Button(onClick = { navController.navigate(Destination.HistoricalImport) }) { Text("Импорт истории") }
+                        Button(onClick = { navController.navigate(Destination.Sync) }) { Text("Добавить тренировку по ссылке") }
                         WorkoutsScreen()
                     }
                 }
                 composable<Destination.HistoricalImport> { HistoricalImportScreen(onBack = { navController.popBackStack() }) }
+                composable<Destination.Sync> { SyncScreen(onBack = { navController.popBackStack() }) }
             }
         }
     }

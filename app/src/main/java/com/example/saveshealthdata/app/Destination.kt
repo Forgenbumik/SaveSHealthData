@@ -8,4 +8,7 @@ sealed interface Destination {
 
     @Serializable
     data object HistoricalImport : Destination
+
+    @Serializable
+    data object Sync : Destination
 }
