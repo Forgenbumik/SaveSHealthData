@@ -28,31 +28,25 @@ data class HistoricalPreview(
     val exerciseCount: Int get() = sessions.sumOf { it.exercises.size }
 }
 
-data class ParsedHistoricalFile(
-    val headers: List<String>,
-    val rows: List<ParsedHistoricalRow>,
+/** Source-independent, technically parsed data awaiting business validation. */
+data class HistoricalImportCandidate(
+    val entries: List<HistoricalImportEntryCandidate>,
 )
 
-data class ParsedValue<T>(
-    val raw: String?,
-    val value: T?,
-)
-
-data class ParsedHistoricalRow(
-    val number: Long,
-    val columnCount: Int,
-    val date: ParsedValue<LocalDateTime>,
-    val workoutName: String?,
+data class HistoricalImportEntryCandidate(
+    val position: Long,
+    val startedAt: LocalDateTime?,
+    val workoutTitle: String?,
     val exerciseName: String?,
-    val setOrder: ParsedValue<Int>,
-    val weightGrams: ParsedValue<Long>,
-    val reps: ParsedValue<Long>,
+    val setOrder: Int?,
+    val weightGrams: Long?,
+    val reps: Long?,
     val distance: String?,
-    val seconds: ParsedValue<Long>,
+    val seconds: Long?,
 )
 
 interface HistoricalFileRepository {
-    fun read(content: String): ParsedHistoricalFile
+    fun read(content: String): HistoricalImportCandidate
 }
 
 interface HistoricalImportRepository {
@@ -65,9 +59,10 @@ class PreviewHistoricalImport(
     private val fileRepository: HistoricalFileRepository,
 ) {
     operator fun invoke(content: String): HistoricalPreview {
-        val file = fileRepository.read(content)
-        require(file.headers == HEADERS) { "Unexpected CSV header" }
-        require(file.rows.isNotEmpty()) { "CSV contains no workout rows" }
+        val candidate = fileRepository.read(content)
+        require(candidate.entries.isNotEmpty()) {
+            "Historical file contains no workout rows"
+        }
 
         val sessions = mutableListOf<HistoricalSession>()
         val seenSessions = mutableSetOf<Pair<LocalDateTime, String>>()
@@ -96,93 +91,80 @@ class PreviewHistoricalImport(
             exercises = mutableListOf()
         }
 
-        file.rows.forEach { row ->
-            require(row.columnCount == HEADERS.size) {
-                "Invalid column count at row ${row.number}"
+        candidate.entries.forEach { entry ->
+            val date = requireNotNull(entry.startedAt) {
+                "Date is required at position ${entry.position}"
             }
-            val date = row.date.requiredValue("date", row.number)
-            val title = row.workoutName.requiredText("workout name", row.number)
-            val name = row.exerciseName.requiredText("exercise name", row.number)
+            val title = entry.workoutTitle.requiredText(
+                "workout title",
+                entry.position,
+            )
+            val name = entry.exerciseName.requiredText(
+                "exercise name",
+                entry.position,
+            )
             val key = date to title
             if (key != sessionKey) {
                 finishSession()
                 require(seenSessions.add(key)) {
-                    "Non-contiguous workout at row ${row.number}"
+                    "Non-contiguous workout at position ${entry.position}"
                 }
                 sessionKey = key
             }
 
-            val order = row.setOrder.requiredValue("set order", row.number)
-            require(order > 0) { "Invalid set order at row ${row.number}" }
+            val order = requireNotNull(entry.setOrder) {
+                "Set order is required at position ${entry.position}"
+            }
+            require(order > 0) {
+                "Invalid set order at position ${entry.position}"
+            }
             if (exerciseName != name || sets.isNotEmpty() && order <= sets.size) {
                 finishExercise()
                 require(order == 1) {
-                    "Exercise does not start at set 1 at row ${row.number}"
+                    "Exercise does not start at set 1 at position ${entry.position}"
                 }
                 exerciseName = name
             }
             require(order == sets.size + 1) {
-                "Missing or reordered set at row ${row.number}"
+                "Missing or reordered set at position ${entry.position}"
             }
             sets += HistoricalSet(
                 order = order - 1,
-                weightGrams = row.weightGrams.optionalNonNegativeLong(
+                weightGrams = entry.weightGrams.nonNegative(
                     "weight",
-                    row.number,
+                    entry.position,
                 ),
-                reps = row.reps.optionalNonNegativeInt("reps", row.number),
-                distance = row.distance?.trim()?.ifEmpty { null },
-                seconds = row.seconds.optionalNonNegativeLong(
+                reps = entry.reps.nonNegativeInt("reps", entry.position),
+                distance = entry.distance,
+                seconds = entry.seconds.nonNegative(
                     "seconds",
-                    row.number,
+                    entry.position,
                 ),
             )
         }
         finishSession()
-        return HistoricalPreview(sessions, file.rows.size)
+        return HistoricalPreview(sessions, candidate.entries.size)
     }
 
-    private fun String?.requiredText(field: String, row: Long): String =
-        this?.trim()?.takeIf { it.isNotEmpty() }
-            ?: throw IllegalArgumentException("Missing $field at row $row")
+    private fun String?.requiredText(field: String, position: Long): String =
+        this?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException(
+                "$field is required at position $position",
+            )
 
-    private fun <T> ParsedValue<T>.requiredValue(field: String, row: Long): T =
-        raw?.takeIf { it.isNotBlank() }?.let { value }
-            ?: throw IllegalArgumentException("Invalid $field at row $row")
+    private fun Long?.nonNegative(field: String, position: Long): Long? {
+        require(this == null || this >= 0) {
+            "Invalid $field at position $position"
+        }
+        return this
+    }
 
-    private fun ParsedValue<Long>.optionalNonNegativeInt(
-        field: String,
-        row: Long,
-    ): Int? {
-        val value = optionalNonNegativeLong(field, row) ?: return null
-        require(value <= Int.MAX_VALUE) { "$field is too large at row $row" }
+    private fun Long?.nonNegativeInt(field: String, position: Long): Int? {
+        val value = nonNegative(field, position) ?: return null
+        require(value <= Int.MAX_VALUE) {
+            "$field is too large at position $position"
+        }
         return value.toInt()
-    }
-
-    private fun ParsedValue<Long>.optionalNonNegativeLong(
-        field: String,
-        row: Long,
-    ): Long? {
-        if (raw.isNullOrBlank()) return null
-        return value?.takeIf { it >= 0 }
-            ?: throw IllegalArgumentException("Invalid $field at row $row")
-    }
-
-    private companion object {
-        val HEADERS = listOf(
-            "Date",
-            "Workout Name",
-            "Duration",
-            "Exercise Name",
-            "Set Order",
-            "Weight",
-            "Reps",
-            "Distance",
-            "Seconds",
-            "Notes",
-            "Workout Notes",
-            "RPE",
-        )
     }
 }
 

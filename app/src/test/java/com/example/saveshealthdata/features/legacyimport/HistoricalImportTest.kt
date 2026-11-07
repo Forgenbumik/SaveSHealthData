@@ -1,7 +1,9 @@
 package com.example.saveshealthdata.features.legacyimport
 
-import com.example.saveshealthdata.features.legacyimport.data.CsvHistoricalFileRepository
 import com.example.saveshealthdata.features.legacyimport.domain.HistoricalExercise
+import com.example.saveshealthdata.features.legacyimport.domain.HistoricalFileRepository
+import com.example.saveshealthdata.features.legacyimport.domain.HistoricalImportCandidate
+import com.example.saveshealthdata.features.legacyimport.domain.HistoricalImportEntryCandidate
 import com.example.saveshealthdata.features.legacyimport.domain.HistoricalImportRepository
 import com.example.saveshealthdata.features.legacyimport.domain.HistoricalPreview
 import com.example.saveshealthdata.features.legacyimport.domain.HistoricalSession
@@ -16,19 +18,12 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class HistoricalImportTest {
-    private val fileRepository = CsvHistoricalFileRepository()
-    private val previewImport = PreviewHistoricalImport(fileRepository)
-    private val header =
-        "Date,Workout Name,Duration,Exercise Name,Set Order,Weight," +
-            "Reps,Distance,Seconds,Notes,Workout Notes,RPE\n"
-
     @Test
-    fun `preserves repeated exercise and fractional weights`() {
-        val preview = previewImport(
-            header +
-                row("Press", 1) +
-                row("Press", 2) +
-                row("Press", 1, "10.25"),
+    fun `use case preserves repeated exercise occurrences`() {
+        val preview = preview(
+            entry(position = 1, setOrder = 1),
+            entry(position = 2, setOrder = 2),
+            entry(position = 3, setOrder = 1, weightGrams = 10_250),
         )
 
         assertEquals(1, preview.sessions.size)
@@ -38,72 +33,67 @@ class HistoricalImportTest {
             preview.sessions.single().exercises.first().sets.map { it.order },
         )
         assertEquals(
-            32_500L,
-            preview.sessions.single().exercises.first().sets.first().weightGrams,
-        )
-        assertEquals(
             10_250L,
             preview.sessions.single().exercises.last().sets.single().weightGrams,
         )
     }
 
     @Test
-    fun `repository parses quoted values without deciding validity`() {
-        val invalidDate = "not-a-date"
-        val content = header +
-            "$invalidDate,Training,1h,\"Press, seated\",1,\"32,5\",12,0,0,,,\n"
-
-        val parsed = fileRepository.read(content)
-
-        assertEquals(invalidDate, parsed.rows.single().date.raw)
-        assertNull(parsed.rows.single().date.value)
-        assertEquals("Press, seated", parsed.rows.single().exerciseName)
-        assertEquals("32,5", parsed.rows.single().weightGrams.raw)
-        assertEquals(32_500L, parsed.rows.single().weightGrams.value)
+    fun `use case decides that date and names are required`() {
         assertThrows(IllegalArgumentException::class.java) {
-            previewImport(content)
+            preview(entry(position = 1, startedAt = null))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            preview(entry(position = 1, workoutTitle = null))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            preview(entry(position = 1, exerciseName = null))
         }
     }
 
     @Test
-    fun `use case rejects missing set and non-contiguous session`() {
-        assertThrows(IllegalArgumentException::class.java) {
-            previewImport(header + row("Press", 1) + row("Press", 3))
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            previewImport(
-                header +
-                    row("Press", 1) +
-                    row("Press", 1, date = "2026-10-24 12:00:00") +
-                    row("Press", 1),
-            )
-        }
-    }
-
-    @Test
-    fun `use case rejects invalid optional value and empty file`() {
-        assertThrows(IllegalArgumentException::class.java) {
-            previewImport(header + row("Press", 1, "-1"))
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            previewImport(header)
-        }
-    }
-
-    @Test
-    fun `repository represents a missing column as nullable`() {
-        val missingWeightHeader = header.replace("Weight,", "")
-        val parsed = fileRepository.read(
-            missingWeightHeader +
-                "2026-10-23 12:00:00,Training,1h,Press,1,12,0,0,,,\n",
+    fun `use case accepts nullable optional measurements`() {
+        val result = preview(
+            entry(
+                position = 1,
+                weightGrams = null,
+                reps = null,
+                seconds = null,
+            ),
         )
 
-        assertNull(parsed.rows.single().weightGrams.raw)
-        assertNull(parsed.rows.single().weightGrams.value)
+        val set = result.sessions.single().exercises.single().sets.single()
+        assertNull(set.weightGrams)
+        assertNull(set.reps)
+        assertNull(set.seconds)
+    }
+
+    @Test
+    fun `use case rejects invalid sequence and business values`() {
         assertThrows(IllegalArgumentException::class.java) {
-            previewImport(
-                missingWeightHeader +
-                    "2026-10-23 12:00:00,Training,1h,Press,1,12,0,0,,,\n",
+            preview(
+                entry(position = 1, setOrder = 1),
+                entry(position = 2, setOrder = 3),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            preview(entry(position = 1, weightGrams = -1))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            preview(entry(position = 1, reps = Int.MAX_VALUE.toLong() + 1))
+        }
+    }
+
+    @Test
+    fun `use case rejects non-contiguous source session`() {
+        val first = LocalDateTime.parse("2026-10-23T12:00:00")
+        val second = LocalDateTime.parse("2026-10-24T12:00:00")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            preview(
+                entry(position = 1, startedAt = first),
+                entry(position = 2, startedAt = second),
+                entry(position = 3, startedAt = first),
             )
         }
     }
@@ -112,10 +102,9 @@ class HistoricalImportTest {
     fun `import use case validates preview before repository`() {
         val repository = FakeImportRepository()
         val useCase = ImportHistoricalData(repository)
-        val empty = HistoricalPreview(emptyList(), 0)
 
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { useCase(empty) }
+            runBlocking { useCase(HistoricalPreview(emptyList(), 0)) }
         }
         assertNull(repository.imported)
 
@@ -132,6 +121,40 @@ class HistoricalImportTest {
         }
         assertNull(repository.imported)
     }
+
+    private fun preview(
+        vararg entries: HistoricalImportEntryCandidate,
+    ): HistoricalPreview {
+        val repository = object : HistoricalFileRepository {
+            override fun read(content: String) = HistoricalImportCandidate(
+                entries.toList(),
+            )
+        }
+        return PreviewHistoricalImport(repository)("unused")
+    }
+
+    private fun entry(
+        position: Long,
+        startedAt: LocalDateTime? = LocalDateTime.parse(
+            "2026-10-23T12:00:00",
+        ),
+        workoutTitle: String? = "Training",
+        exerciseName: String? = "Press",
+        setOrder: Int? = 1,
+        weightGrams: Long? = 32_500,
+        reps: Long? = 12,
+        seconds: Long? = 0,
+    ) = HistoricalImportEntryCandidate(
+        position = position,
+        startedAt = startedAt,
+        workoutTitle = workoutTitle,
+        exerciseName = exerciseName,
+        setOrder = setOrder,
+        weightGrams = weightGrams,
+        reps = reps,
+        distance = null,
+        seconds = seconds,
+    )
 
     private fun validPreview() = HistoricalPreview(
         sessions = listOf(
@@ -150,13 +173,6 @@ class HistoricalImportTest {
         ),
         rowCount = 1,
     )
-
-    private fun row(
-        exercise: String,
-        order: Int,
-        weight: String = "32.5",
-        date: String = "2026-10-23 12:00:00",
-    ) = "$date,Training,1h 10m,$exercise,$order,$weight,12,0,0,,,\n"
 
     private class FakeImportRepository(
         private val alreadyImported: Boolean = false,
