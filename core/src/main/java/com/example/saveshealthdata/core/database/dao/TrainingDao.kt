@@ -14,6 +14,53 @@ abstract class TrainingDao {
     @Query("SELECT * FROM exercises ORDER BY name")
     abstract fun observeExercises(): Flow<List<ExerciseEntity>>
 
+    @Query(
+        """SELECT ep.id AS performanceId,
+            ep.exerciseId AS exerciseId,
+            ep.sourceSessionId AS sourceSessionId,
+            ep.sourceOrdinal AS sourceOrdinal,
+            ep.originalName AS originalName,
+            ep.setsJson AS setsJson,
+            ep.setsSchemaVersion AS setsSchemaVersion,
+            ss.performedOn AS performedOn,
+            ss.startedAtEpochMs AS startedAtEpochMs,
+            ss.sourceType AS sourceType,
+            ss.hevyUrl AS hevyUrl
+            FROM exercise_performances ep
+            INNER JOIN source_sessions ss ON ss.id = ep.sourceSessionId
+            WHERE ss.lifecycleState = 'ACTIVE'
+            ORDER BY ss.performedOn DESC,
+                COALESCE(ss.startedAtEpochMs, 0) DESC,
+                ep.sourceOrdinal DESC
+        """,
+    )
+    abstract fun observeActivePerformanceRows(): Flow<List<ExercisePerformanceRow>>
+
+    @Query(
+        """SELECT ep.id AS performanceId,
+            ep.exerciseId AS exerciseId,
+            ep.sourceSessionId AS sourceSessionId,
+            ep.sourceOrdinal AS sourceOrdinal,
+            ep.originalName AS originalName,
+            ep.setsJson AS setsJson,
+            ep.setsSchemaVersion AS setsSchemaVersion,
+            ss.performedOn AS performedOn,
+            ss.startedAtEpochMs AS startedAtEpochMs,
+            ss.sourceType AS sourceType,
+            ss.hevyUrl AS hevyUrl
+            FROM exercise_performances ep
+            INNER JOIN source_sessions ss ON ss.id = ep.sourceSessionId
+            WHERE ep.exerciseId = :exerciseId
+                AND ss.lifecycleState = 'ACTIVE'
+            ORDER BY ss.performedOn DESC,
+                COALESCE(ss.startedAtEpochMs, 0) DESC,
+                ep.sourceOrdinal DESC
+        """,
+    )
+    abstract fun observeActivePerformanceRows(
+        exerciseId: String,
+    ): Flow<List<ExercisePerformanceRow>>
+
     @Query("SELECT * FROM source_sessions ORDER BY performedOn DESC")
     abstract fun observeSessions(): Flow<List<SourceSessionEntity>>
 
@@ -148,3 +195,17 @@ abstract class TrainingDao {
         insertMarker(marker)
     }
 }
+
+data class ExercisePerformanceRow(
+    val performanceId: String,
+    val exerciseId: String,
+    val sourceSessionId: String,
+    val sourceOrdinal: Int,
+    val originalName: String,
+    val setsJson: String,
+    val setsSchemaVersion: Int,
+    val performedOn: String,
+    val startedAtEpochMs: Long?,
+    val sourceType: SourceType,
+    val hevyUrl: String?,
+)

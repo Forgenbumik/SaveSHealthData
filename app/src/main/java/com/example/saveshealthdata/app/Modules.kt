@@ -1,6 +1,13 @@
 package com.example.saveshealthdata.app
 
 import androidx.room.Room
+import com.example.saveshealthdata.features.exercises.data.RoomExerciseRepository
+import com.example.saveshealthdata.features.exercises.domain.repository.ExerciseRepository
+import com.example.saveshealthdata.features.exercises.domain.usecase.BuildExerciseAnalytics
+import com.example.saveshealthdata.features.exercises.domain.usecase.ObserveExercise
+import com.example.saveshealthdata.features.exercises.domain.usecase.ObserveExerciseSummaries
+import com.example.saveshealthdata.features.exercises.presentation.ExerciseDetailsViewModel
+import com.example.saveshealthdata.features.exercises.presentation.ExercisesViewModel
 import com.example.saveshealthdata.features.sync.data.RoomHevySyncRepository
 import com.example.saveshealthdata.features.sync.domain.HevySyncRepository
 import com.example.saveshealthdata.features.sync.domain.SyncHevyWorkout
@@ -53,6 +60,7 @@ val dataModule = module {
             .build()
     }
     single { get<AppDatabase>().trainingDao() }
+    singleOf(::RoomExerciseRepository) bind ExerciseRepository::class
     singleOf(::HistoricalCsvParser) bind HistoricalFileParser::class
     singleOf(::RoomHistoricalImportRepository) bind HistoricalImportRepository::class
     singleOf(::RoomHevySyncRepository) bind HevySyncRepository::class
@@ -75,6 +83,9 @@ val domainModule = module {
     factoryOf(::SyncHevyWorkout)
     factoryOf(::SyncNewHevyWorkouts)
     factoryOf(::GetLastHealthConnectSync)
+    factoryOf(::ObserveExerciseSummaries)
+    factoryOf(::ObserveExercise)
+    factoryOf(::BuildExerciseAnalytics)
     factoryOf(::ExtractWorkoutUrl)
     factoryOf(::ListHevyWorkouts)
     factoryOf(::GetWorkout)
@@ -86,4 +97,6 @@ val presentationModule = module {
     viewModelOf(::HistoricalImportViewModel)
     viewModelOf(::SyncViewModel)
     viewModelOf(::WorkoutsViewModel)
+    viewModelOf(::ExercisesViewModel)
+    viewModelOf(::ExerciseDetailsViewModel)
 }
