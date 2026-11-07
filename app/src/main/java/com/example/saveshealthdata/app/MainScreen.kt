@@ -14,6 +14,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.saveshealthdata.core.ui.theme.SaveSHealthDataTheme
 import com.example.saveshealthdata.features.exercises.presentation.ExerciseDetailsScreen
 import com.example.saveshealthdata.features.exercises.presentation.ExercisesScreen
+import com.example.saveshealthdata.features.history.presentation.HistoryScreen
 import com.example.saveshealthdata.features.legacyimport.presentation.HistoricalImportScreen
 import com.example.saveshealthdata.features.sync.presentation.SyncScreen
 import com.example.saveshealthdata.features.workouts.presentation.WorkoutsScreen
@@ -34,6 +35,9 @@ fun MainScreen() {
                             navController.navigate(
                                 Destination.ExerciseDetails(exerciseId),
                             )
+                        },
+                        onHistory = {
+                            navController.navigate(Destination.History)
                         },
                         onSync = { navController.navigate(Destination.Sync) },
                         onHistoricalImport = {
@@ -56,6 +60,16 @@ fun MainScreen() {
                         }
                         WorkoutsScreen()
                     }
+                }
+                composable<Destination.History> {
+                    HistoryScreen(
+                        onExerciseClick = { exerciseId ->
+                            navController.navigate(
+                                Destination.ExerciseDetails(exerciseId),
+                            )
+                        },
+                        onBack = { navController.popBackStack() },
+                    )
                 }
                 composable<Destination.HistoricalImport> {
                     HistoricalImportScreen(

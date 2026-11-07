@@ -91,10 +91,10 @@ class RoomHevySyncRepositoryTest {
         )
         assertEquals(1, calls)
         assertEquals(1, db.trainingDao().observeSessions().first().size)
-        assertEquals(HevySaveResult.UNCHANGED, repository.sync(uuid, refresh = true))
-        reps = 8
-        assertEquals(HevySaveResult.UPDATED, repository.sync(short, refresh = true))
         val session = db.trainingDao().sessionByHevyId(id)!!
+        assertEquals(HevySaveResult.UNCHANGED, repository.refresh(session.id))
+        reps = 8
+        assertEquals(HevySaveResult.UPDATED, repository.refresh(session.id))
         val performance = db.trainingDao().performancesForSession(session.id).single()
         assertTrue(performance.setsJson.contains("\"reps\":8"))
         assertTrue(performance.setsJson.contains("\"weightGrams\":32500"))
@@ -112,7 +112,7 @@ class RoomHevySyncRepositoryTest {
     @Test fun deletedSourceCannotReturnThroughOtherAlias() = runBlocking {
         repository.sync(short)
         val session = db.trainingDao().sessionByHevyId(id)!!
-        db.trainingDao().deleteLocalSession(session.id)
+        repository.deleteLocal(session.id)
         assertEquals(HevySaveResult.SUPPRESSED, repository.sync(short))
         assertEquals(HevySaveResult.SUPPRESSED, repository.sync(uuid))
         assertTrue(db.trainingDao().performancesForSession(session.id).isEmpty())

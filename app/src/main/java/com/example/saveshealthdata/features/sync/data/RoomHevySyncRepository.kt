@@ -31,6 +31,21 @@ class RoomHevySyncRepository(
     private val details: WorkoutDetailsRepository,
     private val clock: Clock,
 ) : HevySyncRepository {
+    override suspend fun refresh(sourceSessionId: String): HevySaveResult {
+        val source = requireNotNull(database.trainingDao().session(sourceSessionId))
+        require(source.sourceType == SourceType.HEVY)
+        require(source.lifecycleState == LifecycleState.ACTIVE)
+        return sync(
+            url = requireNotNull(source.hevyUrl),
+            refresh = true,
+            healthConnectId = source.healthConnectId,
+        )
+    }
+
+    override suspend fun deleteLocal(sourceSessionId: String) {
+        database.trainingDao().deleteLocalSession(sourceSessionId)
+    }
+
     override suspend fun lastHealthConnectSyncAt(): Long? =
         database.trainingDao().syncMetadata(HEALTH_CONNECT_SYNC_KEY)
 

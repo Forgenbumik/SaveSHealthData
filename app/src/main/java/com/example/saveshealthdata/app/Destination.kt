@@ -13,6 +13,9 @@ sealed interface Destination {
     data object Diagnostics : Destination
 
     @Serializable
+    data object History : Destination
+
+    @Serializable
     data object HistoricalImport : Destination
 
     @Serializable

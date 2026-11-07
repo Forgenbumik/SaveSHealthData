@@ -8,10 +8,16 @@ import com.example.saveshealthdata.features.exercises.domain.usecase.ObserveExer
 import com.example.saveshealthdata.features.exercises.domain.usecase.ObserveExerciseSummaries
 import com.example.saveshealthdata.features.exercises.presentation.ExerciseDetailsViewModel
 import com.example.saveshealthdata.features.exercises.presentation.ExercisesViewModel
+import com.example.saveshealthdata.features.history.data.RoomHistoryRepository
+import com.example.saveshealthdata.features.history.domain.HistoryRepository
+import com.example.saveshealthdata.features.history.domain.ObserveHistory
+import com.example.saveshealthdata.features.history.presentation.HistoryViewModel
 import com.example.saveshealthdata.features.sync.data.RoomHevySyncRepository
 import com.example.saveshealthdata.features.sync.domain.HevySyncRepository
 import com.example.saveshealthdata.features.sync.domain.SyncHevyWorkout
 import com.example.saveshealthdata.features.sync.domain.GetLastHealthConnectSync
+import com.example.saveshealthdata.features.sync.domain.DeleteLocalHevySession
+import com.example.saveshealthdata.features.sync.domain.RefreshHevySession
 import com.example.saveshealthdata.features.sync.domain.SyncNewHevyWorkouts
 import com.example.saveshealthdata.features.sync.presentation.SyncViewModel
 import com.example.saveshealthdata.core.database.AppDatabase
@@ -61,6 +67,7 @@ val dataModule = module {
     }
     single { get<AppDatabase>().trainingDao() }
     singleOf(::RoomExerciseRepository) bind ExerciseRepository::class
+    singleOf(::RoomHistoryRepository) bind HistoryRepository::class
     singleOf(::HistoricalCsvParser) bind HistoricalFileParser::class
     singleOf(::RoomHistoricalImportRepository) bind HistoricalImportRepository::class
     singleOf(::RoomHevySyncRepository) bind HevySyncRepository::class
@@ -83,9 +90,12 @@ val domainModule = module {
     factoryOf(::SyncHevyWorkout)
     factoryOf(::SyncNewHevyWorkouts)
     factoryOf(::GetLastHealthConnectSync)
+    factoryOf(::RefreshHevySession)
+    factoryOf(::DeleteLocalHevySession)
     factoryOf(::ObserveExerciseSummaries)
     factoryOf(::ObserveExercise)
     factoryOf(::BuildExerciseAnalytics)
+    factoryOf(::ObserveHistory)
     factoryOf(::ExtractWorkoutUrl)
     factoryOf(::ListHevyWorkouts)
     factoryOf(::GetWorkout)
@@ -99,4 +109,5 @@ val presentationModule = module {
     viewModelOf(::WorkoutsViewModel)
     viewModelOf(::ExercisesViewModel)
     viewModelOf(::ExerciseDetailsViewModel)
+    viewModelOf(::HistoryViewModel)
 }

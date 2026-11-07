@@ -27,6 +27,7 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun ExercisesScreen(
     onExerciseClick: (String) -> Unit,
+    onHistory: () -> Unit,
     onSync: () -> Unit,
     onHistoricalImport: () -> Unit,
     onDiagnostics: () -> Unit,
@@ -36,6 +37,7 @@ fun ExercisesScreen(
         state = viewModel.state.collectAsStateWithLifecycle().value,
         onQueryChange = viewModel::changeQuery,
         onExerciseClick = onExerciseClick,
+        onHistory = onHistory,
         onSync = onSync,
         onHistoricalImport = onHistoricalImport,
         onDiagnostics = onDiagnostics,
@@ -47,6 +49,7 @@ fun ExercisesContent(
     state: ExercisesUiState,
     onQueryChange: (String) -> Unit,
     onExerciseClick: (String) -> Unit,
+    onHistory: () -> Unit,
     onSync: () -> Unit,
     onHistoricalImport: () -> Unit,
     onDiagnostics: () -> Unit,
@@ -63,7 +66,10 @@ fun ExercisesContent(
             Button(onClick = onSync) { Text("Синхронизация") }
             Button(onClick = onHistoricalImport) { Text("Импорт") }
         }
-        Button(onClick = onDiagnostics) { Text("Диагностика Health Connect") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onHistory) { Text("История") }
+            Button(onClick = onDiagnostics) { Text("Диагностика") }
+        }
         OutlinedTextField(
             value = state.query,
             onValueChange = onQueryChange,

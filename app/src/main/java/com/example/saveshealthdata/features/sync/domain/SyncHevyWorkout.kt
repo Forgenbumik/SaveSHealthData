@@ -18,6 +18,10 @@ interface HevySyncRepository {
     suspend fun lastHealthConnectSyncAt(): Long?
 
     suspend fun markHealthConnectSyncSuccessful(epochMs: Long)
+
+    suspend fun refresh(sourceSessionId: String): HevySaveResult
+
+    suspend fun deleteLocal(sourceSessionId: String)
 }
 
 class SyncHevyWorkout(
@@ -34,4 +38,19 @@ class GetLastHealthConnectSync(
     private val repository: HevySyncRepository,
 ) {
     suspend operator fun invoke(): Long? = repository.lastHealthConnectSyncAt()
+}
+
+class RefreshHevySession(
+    private val repository: HevySyncRepository,
+) {
+    suspend operator fun invoke(sourceSessionId: String): HevySaveResult =
+        repository.refresh(sourceSessionId)
+}
+
+class DeleteLocalHevySession(
+    private val repository: HevySyncRepository,
+) {
+    suspend operator fun invoke(sourceSessionId: String) {
+        repository.deleteLocal(sourceSessionId)
+    }
 }

@@ -130,5 +130,12 @@ class SyncNewHevyWorkoutsTest {
         override suspend fun markHealthConnectSyncSuccessful(epochMs: Long) {
             markedAt = epochMs
         }
+
+        override suspend fun refresh(sourceSessionId: String): HevySaveResult =
+            error("Not used")
+
+        override suspend fun deleteLocal(sourceSessionId: String) {
+            error("Not used")
+        }
     }
 }
