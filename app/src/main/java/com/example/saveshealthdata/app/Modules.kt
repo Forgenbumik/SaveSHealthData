@@ -4,6 +4,8 @@ import androidx.room.Room
 import com.example.saveshealthdata.features.sync.data.RoomHevySyncRepository
 import com.example.saveshealthdata.features.sync.domain.HevySyncRepository
 import com.example.saveshealthdata.features.sync.domain.SyncHevyWorkout
+import com.example.saveshealthdata.features.sync.domain.GetLastHealthConnectSync
+import com.example.saveshealthdata.features.sync.domain.SyncNewHevyWorkouts
 import com.example.saveshealthdata.features.sync.presentation.SyncViewModel
 import com.example.saveshealthdata.core.database.AppDatabase
 import com.example.saveshealthdata.features.legacyimport.data.HistoricalCsvParser
@@ -44,7 +46,12 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val dataModule = module {
-    single { Room.databaseBuilder(androidContext(), AppDatabase::class.java, "training.db").addMigrations(AppDatabase.MIGRATION_1_2).build() }
+    single { Clock.systemDefaultZone() }
+    single {
+        Room.databaseBuilder(androidContext(), AppDatabase::class.java, "training.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+            .build()
+    }
     single { get<AppDatabase>().trainingDao() }
     singleOf(::HistoricalCsvParser) bind HistoricalFileParser::class
     singleOf(::RoomHistoricalImportRepository) bind HistoricalImportRepository::class
@@ -66,6 +73,8 @@ val domainModule = module {
     factoryOf(::ImportHistoricalData)
     factoryOf(::CheckHistoricalImport)
     factoryOf(::SyncHevyWorkout)
+    factoryOf(::SyncNewHevyWorkouts)
+    factoryOf(::GetLastHealthConnectSync)
     factoryOf(::ExtractWorkoutUrl)
     factoryOf(::ListHevyWorkouts)
     factoryOf(::GetWorkout)
@@ -74,7 +83,6 @@ val domainModule = module {
 }
 
 val presentationModule = module {
-    single { Clock.systemDefaultZone() }
     viewModelOf(::HistoricalImportViewModel)
     viewModelOf(::SyncViewModel)
     viewModelOf(::WorkoutsViewModel)

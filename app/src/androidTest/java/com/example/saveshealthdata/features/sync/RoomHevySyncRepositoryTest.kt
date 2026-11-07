@@ -33,27 +33,63 @@ class RoomHevySyncRepositoryTest {
     private val uuid = "https://hevy.com/workout/$id"
 
     @Before fun setUp() {
-        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).build()
+        db = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java,
+        ).build()
         val loader = object : WorkoutDetailsRepository {
             override suspend fun load(url: String): HevyWorkoutParseResult {
                 calls++
                 if (failNetwork) throw IOException("network")
-                val set = HevySet(1, HevySetType(HevySetType.Kind.NORMAL, "normal"), reps, HevyWeight("32.5", "kg"))
-                val workout = HevyWorkoutDetails(url, "Example", WorkoutDate("2026-10-23", null, LocalDate.parse("2026-10-23"), null),
-                    listOf(HevyExercise(1, "Press", listOf(set), "template")), id, "short123")
+                val set = HevySet(
+                    order = 1,
+                    type = HevySetType(HevySetType.Kind.NORMAL, "normal"),
+                    repetitions = reps,
+                    weight = HevyWeight("32.5", "kg"),
+                )
+                val date = WorkoutDate(
+                    rawValue = "2026-10-23",
+                    instant = null,
+                    localDate = LocalDate.parse("2026-10-23"),
+                    zoneOffset = null,
+                )
+                val workout = HevyWorkoutDetails(
+                    sourceUrl = url,
+                    title = "Example",
+                    date = date,
+                    exercises = listOf(
+                        HevyExercise(1, "Press", listOf(set), "template"),
+                    ),
+                    canonicalId = id,
+                    shortId = "short123",
+                )
                 return HevyWorkoutParseResult(workout, "JSON", emptyList(), emptyList())
             }
         }
-        repository = RoomHevySyncRepository(db, loader, Clock.fixed(Instant.parse("2026-10-24T00:00:00Z"), ZoneOffset.UTC))
+        repository = RoomHevySyncRepository(
+            db,
+            loader,
+            Clock.fixed(
+                Instant.parse("2026-10-24T00:00:00Z"),
+                ZoneOffset.UTC,
+            ),
+        )
     }
 
     @After fun close() = db.close()
 
     @Test fun aliasesRefreshAndNetworkErrorPreserveData() = runBlocking {
-        assertEquals(HevySaveResult.ADDED, repository.sync(short))
+        assertEquals(
+            HevySaveResult.ADDED,
+            repository.sync(short, healthConnectId = "health-record"),
+        )
         assertEquals(HevySaveResult.ALREADY_KNOWN, repository.sync(short))
         assertEquals(1, calls)
-        assertEquals(HevySaveResult.ALREADY_KNOWN, repository.sync(uuid))
+        assertEquals(
+            HevySaveResult.ALREADY_KNOWN,
+            repository.sync(uuid, healthConnectId = "health-record"),
+        )
+        assertEquals(1, calls)
         assertEquals(1, db.trainingDao().observeSessions().first().size)
         assertEquals(HevySaveResult.UNCHANGED, repository.sync(uuid, refresh = true))
         reps = 8
@@ -63,7 +99,12 @@ class RoomHevySyncRepositoryTest {
         assertTrue(performance.setsJson.contains("\"reps\":8"))
         assertTrue(performance.setsJson.contains("\"weightGrams\":32500"))
         failNetwork = true
-        try { repository.sync(short, refresh = true); fail("Expected network error") } catch (_: IOException) { }
+        try {
+            repository.sync(short, refresh = true)
+            fail("Expected network error")
+        } catch (_: IOException) {
+            // Expected: the previous snapshot must remain intact.
+        }
         assertEquals(performance, db.trainingDao().performancesForSession(session.id).single())
         assertEquals(1, db.trainingDao().observeExercises().first().size)
     }
