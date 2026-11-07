@@ -14,6 +14,9 @@ abstract class TrainingDao {
     @Query("SELECT * FROM exercises ORDER BY name")
     abstract fun observeExercises(): Flow<List<ExerciseEntity>>
 
+    @Query("SELECT * FROM exercises WHERE id = :exerciseId")
+    abstract fun observeExercise(exerciseId: String): Flow<ExerciseEntity?>
+
     @Query(
         """SELECT ep.id AS performanceId,
             ep.exerciseId AS exerciseId,

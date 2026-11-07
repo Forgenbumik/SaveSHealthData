@@ -1,7 +1,13 @@
 package com.example.saveshealthdata.features.legacyimport.data
 
 import com.example.saveshealthdata.core.database.dao.TrainingDao
-import com.example.saveshealthdata.core.database.entity.*
+import com.example.saveshealthdata.core.database.entity.ExerciseEntity
+import com.example.saveshealthdata.core.database.entity.ExercisePerformanceEntity
+import com.example.saveshealthdata.core.database.entity.ImportMarkerEntity
+import com.example.saveshealthdata.core.database.entity.LifecycleState
+import com.example.saveshealthdata.core.database.entity.SourceSessionEntity
+import com.example.saveshealthdata.core.database.entity.SourceType
+import com.example.saveshealthdata.core.database.entity.SyncStatus
 import com.example.saveshealthdata.features.legacyimport.domain.HistoricalImportRepository
 import com.example.saveshealthdata.features.legacyimport.domain.HistoricalPreview
 import java.time.Clock
@@ -10,32 +16,77 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-class RoomHistoricalImportRepository(private val dao: TrainingDao, private val clock: Clock) : HistoricalImportRepository {
-    override suspend fun isImported(): Boolean = dao.importMarker(IMPORT_KEY) != null
+class RoomHistoricalImportRepository(
+    private val dao: TrainingDao,
+    private val clock: Clock,
+) : HistoricalImportRepository {
+    override suspend fun isImported(): Boolean =
+        dao.importMarker(IMPORT_KEY) != null
 
     override suspend fun import(preview: HistoricalPreview) {
-        require(preview.sessions.isNotEmpty() && preview.rowCount > 0)
         val now = clock.millis()
-        // Matching is limited to exact names within this single file. Existing catalog entries
-        // are not merged merely because their display names happen to match.
         val exercises = linkedMapOf<String, ExerciseEntity>()
         val sessions = mutableListOf<SourceSessionEntity>()
         val performances = mutableListOf<ExercisePerformanceEntity>()
+
         preview.sessions.forEach { workout ->
             val sessionId = UUID.randomUUID().toString()
-            sessions += SourceSessionEntity(sessionId, workout.title, workout.startedAt.toLocalDate().toString(), null, null,
-                SourceType.IMPORTED, null, null, SyncStatus.SYNCED, LifecycleState.ACTIVE, null, null, null)
+            sessions += SourceSessionEntity(
+                id = sessionId,
+                title = workout.title,
+                performedOn = workout.startedAt.toLocalDate().toString(),
+                startedAtEpochMs = null,
+                timeZoneId = null,
+                sourceType = SourceType.IMPORTED,
+                hevyUrl = null,
+                healthConnectId = null,
+                syncStatus = SyncStatus.SYNCED,
+                lifecycleState = LifecycleState.ACTIVE,
+                contentHash = null,
+                lastCheckedAt = null,
+                lastSuccessfulSyncAt = null,
+            )
             workout.exercises.forEachIndexed { ordinal, exercise ->
-                val definition = exercises.getOrPut(exercise.name) { ExerciseEntity(UUID.randomUUID().toString(), exercise.name, createdAt = now) }
-                val sets = exercise.sets.map { ImportedSet(it.order, "UNKNOWN", it.weightGrams, it.reps, it.distance, it.seconds) }
-                performances += ExercisePerformanceEntity(UUID.randomUUID().toString(), definition.id, sessionId, ordinal,
-                    exercise.name, Json.encodeToString(sets), 1)
+                val definition = exercises.getOrPut(exercise.name) {
+                    ExerciseEntity(
+                        id = UUID.randomUUID().toString(),
+                        name = exercise.name,
+                        createdAt = now,
+                    )
+                }
+                val sets = exercise.sets.map { set ->
+                    ImportedSet(
+                        order = set.order,
+                        type = "UNKNOWN",
+                        weightGrams = set.weightGrams,
+                        reps = set.reps,
+                        rawDistance = set.distance,
+                        seconds = set.seconds,
+                    )
+                }
+                performances += ExercisePerformanceEntity(
+                    id = UUID.randomUUID().toString(),
+                    exerciseId = definition.id,
+                    sourceSessionId = sessionId,
+                    sourceOrdinal = ordinal,
+                    originalName = exercise.name,
+                    setsJson = Json.encodeToString(sets),
+                    setsSchemaVersion = SETS_SCHEMA_VERSION,
+                )
             }
         }
-        dao.importHistory(ImportMarkerEntity(IMPORT_KEY, now), exercises.values.toList(), sessions, performances)
+        dao.importHistory(
+            marker = ImportMarkerEntity(IMPORT_KEY, now),
+            exercises = exercises.values.toList(),
+            sessions = sessions,
+            performances = performances,
+        )
     }
 
-    private companion object { const val IMPORT_KEY = "historical-file-v1" }
+    private companion object {
+        const val IMPORT_KEY = "historical-file-v1"
+        const val SETS_SCHEMA_VERSION = 1
+    }
 }
 
 @Serializable

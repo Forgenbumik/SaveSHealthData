@@ -21,9 +21,9 @@ import com.example.saveshealthdata.features.sync.domain.RefreshHevySession
 import com.example.saveshealthdata.features.sync.domain.SyncNewHevyWorkouts
 import com.example.saveshealthdata.features.sync.presentation.SyncViewModel
 import com.example.saveshealthdata.core.database.AppDatabase
-import com.example.saveshealthdata.features.legacyimport.data.HistoricalCsvParser
+import com.example.saveshealthdata.features.legacyimport.data.CsvHistoricalFileRepository
 import com.example.saveshealthdata.features.legacyimport.data.RoomHistoricalImportRepository
-import com.example.saveshealthdata.features.legacyimport.domain.HistoricalFileParser
+import com.example.saveshealthdata.features.legacyimport.domain.HistoricalFileRepository
 import com.example.saveshealthdata.features.legacyimport.domain.HistoricalImportRepository
 import com.example.saveshealthdata.features.legacyimport.domain.PreviewHistoricalImport
 import com.example.saveshealthdata.features.legacyimport.domain.ImportHistoricalData
@@ -68,7 +68,7 @@ val dataModule = module {
     single { get<AppDatabase>().trainingDao() }
     singleOf(::RoomExerciseRepository) bind ExerciseRepository::class
     singleOf(::RoomHistoryRepository) bind HistoryRepository::class
-    singleOf(::HistoricalCsvParser) bind HistoricalFileParser::class
+    singleOf(::CsvHistoricalFileRepository) bind HistoricalFileRepository::class
     singleOf(::RoomHistoricalImportRepository) bind HistoricalImportRepository::class
     singleOf(::RoomHevySyncRepository) bind HevySyncRepository::class
     singleOf(::HealthConnectProvider) bind HealthConnection::class

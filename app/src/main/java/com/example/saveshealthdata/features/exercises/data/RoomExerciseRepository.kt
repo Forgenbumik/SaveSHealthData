@@ -32,10 +32,10 @@ class RoomExerciseRepository(
     }
 
     override fun observeExercise(exerciseId: String): Flow<Exercise?> = combine(
-        dao.observeExercises(),
+        dao.observeExercise(exerciseId),
         dao.observeActivePerformanceRows(exerciseId),
-    ) { exercises, rows ->
-        exercises.firstOrNull { it.id == exerciseId }?.toDomain(rows)
+    ) { exercise, rows ->
+        exercise?.toDomain(rows)
     }
 
     private fun ExerciseEntity.toDomain(

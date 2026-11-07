@@ -28,6 +28,17 @@ class TrainingDaoTest {
 
     @After fun tearDown() = db.close()
 
+    @Test fun observeExerciseFiltersByIdInRoom() = runBlocking {
+        dao.saveSnapshot(
+            session,
+            listOf(exercise),
+            listOf(performance("a", 0)),
+        )
+
+        assertEquals("e", dao.observeExercise("e").first()?.id)
+        assertNull(dao.observeExercise("missing").first())
+    }
+
     @Test fun replacementKeepsRepeatedExercisesAndRemovesOldEntries() = runBlocking {
         dao.saveSnapshot(session, listOf(exercise), listOf(performance("a", 0), performance("b", 1)))
         assertEquals(2, dao.observePerformances("e").first().size)
