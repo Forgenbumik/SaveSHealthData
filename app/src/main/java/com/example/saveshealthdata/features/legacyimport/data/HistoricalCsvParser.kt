@@ -87,8 +87,8 @@ class HistoricalCsvParser {
 
         val HEADERS = listOf(
             "Date",
-            "Workout Name",
             "Duration",
+            "Workout Name",
             "Exercise Name",
             "Set Order",
             "Weight",
